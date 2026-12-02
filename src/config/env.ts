@@ -7,6 +7,10 @@ const booleanString = z
   .transform((value) => value === 'true')
 
 const optionalString = z.string().transform((value) => value || undefined).optional()
+const optionalUrl = z.preprocess(
+  (value) => typeof value === 'string' && value.trim() ? value : undefined,
+  z.url().optional(),
+)
 
 const trustProxy = z
   .union([z.literal('false'), z.string().regex(/^\d+$/)])
@@ -35,9 +39,12 @@ const envSchema = z.object({
   DB_PASSWORD: z.string().default(''),
   DB_LOGGING: booleanString,
   DB_SSL: booleanString,
+  LIVEKIT_URL: optionalUrl,
+  LIVEKIT_API_KEY: optionalString,
+  LIVEKIT_API_SECRET: optionalString,
   JWT_ACCESS_SECRET: z.string().min(32).default(DEVELOPMENT_ACCESS_SECRET),
   JWT_REFRESH_SECRET: z.string().min(32).default(DEVELOPMENT_REFRESH_SECRET),
-  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('1d'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().positive().default(1440),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(30),
@@ -63,6 +70,17 @@ if (!parsed.success) {
 
 export const env = parsed.data
 
+export function getLiveKitConfiguration() {
+  const developmentDefaults = env.NODE_ENV === 'development'
+  const url = env.LIVEKIT_URL ?? (developmentDefaults ? 'http://127.0.0.1:7880' : undefined)
+  const apiKey = env.LIVEKIT_API_KEY ?? (developmentDefaults ? 'devkey' : undefined)
+  const apiSecret = env.LIVEKIT_API_SECRET ?? (developmentDefaults ? 'secret' : undefined)
+  if (!url || !apiKey || !apiSecret) {
+    throw new Error('LIVEKIT_URL, LIVEKIT_API_KEY et LIVEKIT_API_SECRET sont requis hors développement local.')
+  }
+  return { url, apiKey, apiSecret }
+}
+
 export function assertSafeProductionConfiguration(): void {
   if (env.NODE_ENV !== 'production') return
   const unsafeSecrets = new Set([
@@ -82,5 +100,8 @@ export function assertSafeProductionConfiguration(): void {
   }
   if (env.MAIL_DRIVER !== 'smtp') {
     throw new Error('MAIL_DRIVER=smtp est obligatoire en production.')
+  }
+  if (!env.LIVEKIT_URL || !env.LIVEKIT_API_KEY || !env.LIVEKIT_API_SECRET) {
+    throw new Error('LIVEKIT_URL, LIVEKIT_API_KEY et LIVEKIT_API_SECRET sont obligatoires en production.')
   }
 }

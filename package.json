@@ -23,7 +23,9 @@
     "auth:cleanup": "node dist/scripts/cleanup-auth-data.js",
     "auth:cleanup:dev": "tsx scripts/cleanup-auth-data.ts"
   },
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "dependencies": {
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
@@ -32,6 +34,7 @@
     "express-rate-limit": "^8.2.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
+    "livekit-server-sdk": "^2.20.1",
     "mysql2": "^3.15.3",
     "nodemailer": "^10.5.0",
     "pino": "^10.1.0",
