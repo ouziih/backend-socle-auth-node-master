@@ -1,28 +1,22 @@
-'use strict';
+'use strict'
 
 /** @type {import('sequelize-cli').Migration} */
 module.exports = {
-  async up (queryInterface, Sequelize) {
-    /**
-     * Add altering commands here.
-     *
-     * Example:
-     * await queryInterface.createTable('users', { id: Sequelize.INTEGER });
-     */
-
-    await queryInterface.addColumn('courses', 'deleted_at', {
-      type: Sequelize.DATE,
-      allowNull: true,
-    })
+  async up(queryInterface, Sequelize) {
+    const table = await queryInterface.describeTable('courses')
+    if (!table.deleted_at) {
+      await queryInterface.addColumn('courses', 'deleted_at', {
+        type: Sequelize.DATE,
+        allowNull: true,
+      })
+    }
   },
 
-  async down (queryInterface, Sequelize) {
-    /**
-     * Add reverting commands here.
-     *
-     * Example:
-     * await queryInterface.dropTable('users');
-     */
-  }
-};
+  async down(queryInterface) {
+    const table = await queryInterface.describeTable('courses')
+    if (table.deleted_at) {
+      await queryInterface.removeColumn('courses', 'deleted_at')
+    }
+  },
+}
 

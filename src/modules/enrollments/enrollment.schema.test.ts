@@ -3,6 +3,9 @@ import {
   courseEnrollmentParamsSchema,
   enrollLearnerSchema,
   lessonProgressParamsSchema,
+  listCourseEnrollmentsSchema,
+  listAllEnrollmentsSchema,
+  listMyEnrollmentsSchema,
   updateProgressSchema,
 } from './enrollment.schema.js'
 
@@ -55,5 +58,57 @@ describe('Validation de la progression', () => {
     const result = updateProgressSchema.safeParse({})
 
     expect(result.success).toBe(false)
+  })
+})
+
+describe('Validation des listes d’inscriptions', () => {
+  it('valide les filtres, recherche et pagination des inscriptions d’un cours', () => {
+    const result = listCourseEnrollmentsSchema.safeParse({
+      page: '2',
+      per_page: '10',
+      search: 'awa',
+      user_id: validCourseId,
+      from: '2026-11-01T00:00:00Z',
+      to: '2026-11-30T23:59:59Z',
+    })
+
+    expect(result.success).toBe(true)
+  })
+
+  it('refuse une plage de dates inversée sur les inscriptions', () => {
+    const result = listMyEnrollmentsSchema.safeParse({
+      from: '2026-12-01T00:00:00Z',
+      to: '2026-11-01T00:00:00Z',
+    })
+
+    expect(result.success).toBe(false)
+  })
+
+  it('valide le filtre de statut de cours sur mes inscriptions', () => {
+    const result = listMyEnrollmentsSchema.safeParse({
+      course_status: 'PUBLISHED',
+      search: 'Node',
+    })
+
+    expect(result.success).toBe(true)
+    if (result.success) {
+      expect(result.data).toMatchObject({
+        page: 1,
+        per_page: 20,
+        course_status: 'PUBLISHED',
+        search: 'Node',
+      })
+    }
+  })
+
+  it('valide les filtres de la liste globale admin', () => {
+    const result = listAllEnrollmentsSchema.safeParse({
+      page: '2',
+      per_page: '10',
+      course_id: validCourseId,
+      user_id: validCourseId,
+    })
+
+    expect(result.success).toBe(true)
   })
 })

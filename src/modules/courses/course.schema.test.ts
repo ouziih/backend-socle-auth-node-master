@@ -119,15 +119,84 @@ describe("validation des cours",()=>{
 
      
 
+    it("accepte un cours avec un lien d'image valide", () => {
+        const input = {
+            title: 'titres',
+            image: 'https://example.com/course.jpg',
+        }
+        const result = createCourseSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        if (result.success) {
+            expect(result.data).toEqual(input)
+        }
+    })
+    it("refuse un cours avec un lien d'image invalide", () => {
+        const input = {
+            title: 'titres',
+            image: 'pas-une-url',
+        }
+        const result = createCourseSchema.safeParse(input)
+        expect(result.success).toBe(false)
+    })
+    it("accepte un cours avec une image null", () => {
+        const input = {
+            title: 'titres',
+            image: null,
+        }
+        const result = createCourseSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        if (result.success) {
+            expect(result.data).toEqual(input)
+        }
+    })
+    it("modification avec seulement image acceptée", () => {
+        const input = {
+            image: 'https://example.com/cover.png',
+        }
+        const result = updateCourseSchema.safeParse(input)
+        expect(result.success).toBe(true)
+        if (result.success) {
+            expect(result.data).toEqual(input)
+        }
+    })
 })
-describe ("validation Pagination",()=>{
-    it("les valeurs par defaut sont bien envoyé si aucune donnée de pagination n'est envoyé",()=>{
-        const input = {}
+
+describe("validation Pagination", () => {
+    it("les valeurs par defaut sont bien envoyé si aucune donnée de pagination n'est envoyé", () => {
         const result = paginationCourseSchema.safeParse({});
         expect(result.success).toBe(true);
         if (result.success) {
             expect(result.data).toEqual({page:1,limit:10})
         }
     })
-    
+
+    it("accepte les paramètres de recherche et filtres des cours", () => {
+        const teacherId = '123e4567-e89b-12d3-a456-426614174000'
+        const result = paginationCourseSchema.safeParse({
+            page: '2',
+            limit: '5',
+            search: '  TypeScript  ',
+            teacher_id: teacherId,
+            has_image: 'true',
+            scope: 'mine',
+            status: 'DRAFT',
+        })
+        expect(result.success).toBe(true)
+        if (result.success) {
+            expect(result.data).toEqual({
+                page: 2,
+                limit: 5,
+                search: 'TypeScript',
+                teacher_id: teacherId,
+                has_image: true,
+                scope: 'mine',
+                status: 'DRAFT',
+            })
+        }
+    })
+
+    it("refuse un teacher_id non UUID", () => {
+        const result = paginationCourseSchema.safeParse({ teacher_id: 'invalid-id' })
+        expect(result.success).toBe(false)
+    })
 })

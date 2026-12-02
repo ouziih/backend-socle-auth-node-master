@@ -10,6 +10,8 @@ export interface CreateLessonRecord {
 export interface ILessonRepository {
   findById(id: string): Promise<Lesson | null>
   create(data: CreateLessonRecord): Promise<Lesson>
+  update(lesson: Lesson, data: Partial<Pick<CreateLessonRecord, 'title' | 'content' | 'order'>>): Promise<Lesson>
+  delete(lesson: Lesson): Promise<void>
 }
 
 export class LessonRepository implements ILessonRepository {
@@ -19,5 +21,16 @@ export class LessonRepository implements ILessonRepository {
 
   create(data: CreateLessonRecord): Promise<Lesson> {
     return Lesson.create(data)
+  }
+
+  update(
+    lesson: Lesson,
+    data: Partial<Pick<CreateLessonRecord, 'title' | 'content' | 'order'>>,
+  ): Promise<Lesson> {
+    return lesson.update(data)
+  }
+
+  async delete(lesson: Lesson): Promise<void> {
+    await lesson.destroy()
   }
 }

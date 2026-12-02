@@ -4,8 +4,10 @@ import {
   type CreationOptional,
   type InferAttributes,
   type InferCreationAttributes,
+  type NonAttribute,
   type Sequelize,
 } from 'sequelize'
+import type { LessonVideo } from './lesson-video.model.js'
 
 export class Lesson extends Model<InferAttributes<Lesson>, InferCreationAttributes<Lesson>> {
   declare id: CreationOptional<string>
@@ -15,6 +17,7 @@ export class Lesson extends Model<InferAttributes<Lesson>, InferCreationAttribut
   declare order: CreationOptional<number>
   declare createdAt: CreationOptional<Date>
   declare updatedAt: CreationOptional<Date>
+  declare videos?: NonAttribute<LessonVideo[]>
 
   static initModel(sequelize: Sequelize): typeof Lesson {
     Lesson.init(
@@ -39,8 +42,20 @@ export class Lesson extends Model<InferAttributes<Lesson>, InferCreationAttribut
       title: this.title,
       content: this.content,
       order: this.order,
+      videos: this.videos ? this.videos.map((video) => video.toLessonVideoJSON()) : undefined,
       created_at: this.createdAt,
       updated_at: this.updatedAt,
+    }
+  }
+
+  toLessonOutlineJSON(includeContent = false) {
+    return {
+      id: this.id,
+      module_id: this.moduleId,
+      title: this.title,
+      ...(includeContent ? { content: this.content } : {}),
+      order: this.order,
+      videos: this.videos?.map((video) => video.toLessonVideoJSON()),
     }
   }
 }

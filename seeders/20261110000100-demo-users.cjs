@@ -7,7 +7,14 @@ module.exports = {
   async up(queryInterface) {
     const now = new Date()
     const passwordHash = await bcrypt.hash('Password123!', 12)
-    await queryInterface.bulkInsert('users', [
+
+    // Vérifier les utilisateurs existants pour éviter l'erreur de duplication (SequelizeUniqueConstraintError)
+    const [existing] = await queryInterface.sequelize.query(
+      "SELECT email FROM users WHERE email IN ('admin@cours-alygne.test', 'teacher@cours-alygne.test', 'learner@cours-alygne.test')",
+    )
+    const existingEmails = new Set(existing.map((u) => u.email))
+
+    const usersToInsert = [
       {
         id: randomUUID(),
         name: 'Administrateur Démo',
@@ -56,7 +63,11 @@ module.exports = {
         created_at: now,
         updated_at: now,
       },
-    ])
+    ].filter((u) => !existingEmails.has(u.email))
+
+    if (usersToInsert.length > 0) {
+      await queryInterface.bulkInsert('users', usersToInsert)
+    }
   },
 
   async down(queryInterface) {

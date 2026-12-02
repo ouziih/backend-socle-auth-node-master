@@ -4,8 +4,10 @@ import {
   type CreationOptional,
   type InferAttributes,
   type InferCreationAttributes,
+  type NonAttribute,
   type Sequelize,
 } from 'sequelize'
+import type { Lesson } from '../lesson/lesson.model.js'
 
 export class CourseModule extends Model<
   InferAttributes<CourseModule>,
@@ -15,6 +17,7 @@ export class CourseModule extends Model<
   declare courseId: string
   declare title: string
   declare order: CreationOptional<number>
+  declare lessons?: NonAttribute<Lesson[]>
   declare createdAt: CreationOptional<Date>
   declare updatedAt: CreationOptional<Date>
 

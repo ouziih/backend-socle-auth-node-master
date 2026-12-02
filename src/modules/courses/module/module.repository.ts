@@ -9,6 +9,8 @@ export interface CreateModuleRecord {
 export interface IModuleRepository {
   findById(id: string): Promise<CourseModule | null>
   create(data: CreateModuleRecord): Promise<CourseModule>
+  update(module: CourseModule, data: Partial<Pick<CreateModuleRecord, 'title' | 'order'>>): Promise<CourseModule>
+  delete(module: CourseModule): Promise<void>
 }
 
 export class ModuleRepository implements IModuleRepository {
@@ -18,5 +20,16 @@ export class ModuleRepository implements IModuleRepository {
 
   create(data: CreateModuleRecord): Promise<CourseModule> {
     return CourseModule.create(data)
+  }
+
+  update(
+    module: CourseModule,
+    data: Partial<Pick<CreateModuleRecord, 'title' | 'order'>>,
+  ): Promise<CourseModule> {
+    return module.update(data)
+  }
+
+  async delete(module: CourseModule): Promise<void> {
+    await module.destroy()
   }
 }
