@@ -61,6 +61,20 @@ describe('AuthService', () => {
     expect(audit.events.some((event) => event.eventType === 'auth.registered')).toBe(true)
   })
 
+  it('ignore le rôle enseignant envoyé lors d’une inscription publique', async () => {
+    const input = registerSchema.parse({
+      name: 'Awa Ndiaye',
+      email: 'awa@example.com',
+      password: 'Secret123!',
+      password_confirmation: 'Secret123!',
+      role: 'teacher',
+    })
+
+    const result = await service.register(input, context)
+
+    expect(result.user.role).toBe('learner')
+  })
+
   it('refuse un doublon sans créer un second compte', async () => {
     await register()
     await expect(register()).rejects.toMatchObject({ code: 'EMAIL_ALREADY_USED' })
@@ -350,21 +364,50 @@ describe('AuthService', () => {
     expect(storedToken.consumedAt).toBeNull()
   })
 
-  it('liste uniquement les sessions du propriétaire et peut en révoquer une', async () => {
+  it('liste uniquement les sessions du propriétaire, filtre, pagine et peut en révoquer une', async () => {
     const registered = await register()
-    await service.login({ email: 'awa@example.com', password: 'Secret123!' }, context)
-    const list = await service.listSessions(
+    await service.login(
+      { email: 'awa@example.com', password: 'Secret123!' },
+      { ipAddress: '10.0.0.2', userAgent: 'Firefox/130' },
+    )
+    const listed = await service.listSessions(
       registered.user.id,
       registered.session_id,
     )
-    expect(list).toHaveLength(2)
-    expect(list.filter((session) => session.is_current)).toHaveLength(1)
+    expect(listed.sessions).toHaveLength(2)
+    expect(listed.pagination).toEqual({
+      page: 1,
+      per_page: 20,
+      total: 2,
+      total_pages: 1,
+    })
+    expect(listed.sessions.filter((session) => session.is_current)).toHaveLength(1)
+
+    const filteredBySearch = await service.listSessions(
+      registered.user.id,
+      registered.session_id,
+      { page: 1, perPage: 10, search: 'Firefox' },
+    )
+    expect(filteredBySearch.sessions).toHaveLength(1)
+    expect(filteredBySearch.sessions[0]?.ip_address).toBe('10.0.0.2')
+
+    const onlyCurrent = await service.listSessions(
+      registered.user.id,
+      registered.session_id,
+      { page: 1, perPage: 10, isCurrent: true },
+    )
+    expect(onlyCurrent.sessions).toHaveLength(1)
+    expect(onlyCurrent.sessions[0]?.session_id).toBe(registered.session_id)
 
     await service.revokeSession(
       registered.user.id,
-      list[1]!.session_id,
+      listed.sessions[1]!.session_id,
       context,
     )
-    expect(await service.listSessions(registered.user.id, registered.session_id)).toHaveLength(1)
+    const afterRevoke = await service.listSessions(
+      registered.user.id,
+      registered.session_id,
+    )
+    expect(afterRevoke.sessions).toHaveLength(1)
   })
 })

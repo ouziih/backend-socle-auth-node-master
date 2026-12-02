@@ -4,13 +4,14 @@ import {
   createRateLimiter,
   identityRateLimitKey,
 } from '../../middlewares/rate-limit.js'
-import { validateBody, validateParams } from '../../middlewares/validate.js'
+import { validateBody, validateParams, validateQuery } from '../../middlewares/validate.js'
 import { asyncHandler } from '../../shared/async-handler.js'
 import {
   changeEmailSchema,
   changePasswordSchema,
   deactivateAccountSchema,
   forgotPasswordSchema,
+  listSessionsSchema,
   loginSchema,
   logoutSchema,
   refreshSchema,
@@ -100,7 +101,11 @@ authRouter.post(
   asyncHandler(AuthController.resendVerification),
 )
 authRouter.post('/logout-all', asyncHandler(AuthController.logoutAll))
-authRouter.get('/sessions', asyncHandler(AuthController.sessions))
+authRouter.get(
+  '/sessions',
+  validateQuery(listSessionsSchema),
+  asyncHandler(AuthController.sessions),
+)
 authRouter.delete(
   '/sessions/:sessionId',
   validateParams(sessionParamsSchema),

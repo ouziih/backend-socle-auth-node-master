@@ -1,23 +1,29 @@
 import { z } from 'zod'
+import {
+  basePaginationQuerySchema,
+  buildDateRangeRefine,
+  optionalBooleanQuerySchema,
+  optionalDateQuerySchema,
+} from '../../shared/query-schema.js'
 import { passwordSchema } from '../auth/auth.schema.js'
 import { USER_ROLES } from './user.model.js'
 
 export const userIdParamsSchema = z.object({ id: z.string().uuid() })
 
-export const listUsersSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  per_page: z.coerce.number().int().min(1).max(100).default(20),
+export const listUsersSchema = basePaginationQuerySchema.extend({
   role: z.enum(USER_ROLES).optional(),
-  search: z.string().trim().max(100).optional(),
-  is_active: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
-  is_verified: z
-    .enum(['true', 'false'])
-    .transform((value) => value === 'true')
-    .optional(),
+  is_active: optionalBooleanQuerySchema,
+  is_verified: optionalBooleanQuerySchema,
 })
+
+export const listSecurityEventsSchema = basePaginationQuerySchema
+  .extend({
+    status: z.enum(['success', 'failure']).optional(),
+    event_type: z.string().trim().min(1).max(64).optional(),
+    from: optionalDateQuerySchema,
+    to: optionalDateQuerySchema,
+  })
+  .superRefine(buildDateRangeRefine)
 
 export const createUserSchema = z
   .object({

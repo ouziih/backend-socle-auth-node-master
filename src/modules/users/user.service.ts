@@ -1,6 +1,7 @@
 import {
   AuthAuditRepository,
   type IAuthAuditRepository,
+  type ListAuditEventsInput,
 } from '../auth/auth-audit.repository.js'
 import {
   RefreshTokenRepository,
@@ -9,6 +10,7 @@ import {
 import { logger } from '../../config/logger.js'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors.js'
 import { hashPassword } from '../../shared/password.js'
+import { buildPaginationMeta } from '../../utils/utils.js'
 import type { UserRole } from './user.model.js'
 import {
   UserRepository,
@@ -60,12 +62,7 @@ export class UserService {
     const result = await this.users.list(input)
     return {
       users: result.rows.map((user) => user.toSafeJSON()),
-      pagination: {
-        page: input.page,
-        per_page: input.perPage,
-        total: result.count,
-        total_pages: Math.ceil(result.count / input.perPage),
-      },
+      pagination: buildPaginationMeta(input.page, input.perPage, result.count),
     }
   }
 
@@ -121,18 +118,33 @@ export class UserService {
     return { message: `Sessions de ${target.name} révoquées.` }
   }
 
-  async securityEvents(userId: string) {
+  async securityEvents(
+    userId: string,
+    input: Omit<ListAuditEventsInput, 'userId'> = { page: 1, perPage: 20 },
+  ) {
     await this.requireUser(userId)
-    const events = await this.audit.listForUser(userId)
-    return events.map((event) => ({
-      id: event.id,
-      type: event.eventType,
-      status: event.status,
-      ip_address: event.ipAddress,
-      user_agent: event.userAgent,
-      metadata: event.metadata,
-      created_at: event.createdAt,
-    }))
+    const result = await this.audit.listForUser({
+      userId,
+      page: input.page,
+      perPage: input.perPage,
+      ...(input.search ? { search: input.search } : {}),
+      ...(input.status ? { status: input.status } : {}),
+      ...(input.eventType ? { eventType: input.eventType } : {}),
+      ...(input.from ? { from: input.from } : {}),
+      ...(input.to ? { to: input.to } : {}),
+    })
+    return {
+      events: result.rows.map((event) => ({
+        id: event.id,
+        type: event.eventType,
+        status: event.status,
+        ip_address: event.ipAddress,
+        user_agent: event.userAgent,
+        metadata: event.metadata,
+        created_at: event.createdAt,
+      })),
+      pagination: buildPaginationMeta(input.page, input.perPage, result.count),
+    }
   }
 
   private async requireUser(id: string) {

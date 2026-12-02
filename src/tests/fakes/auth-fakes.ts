@@ -3,6 +3,7 @@ import { initializeModels } from '../../database/models.js'
 import type {
   AuditEventInput,
   IAuthAuditRepository,
+  ListAuditEventsInput,
 } from '../../modules/auth/auth-audit.repository.js'
 import { AuthAuditEvent } from '../../modules/auth/auth-audit-event.model.js'
 import type {
@@ -14,6 +15,7 @@ import type { IOneTimeTokenRepository } from '../../modules/auth/one-time-token.
 import { RefreshToken } from '../../modules/auth/refresh-token.model.js'
 import type {
   IRefreshTokenRepository,
+  ListActiveSessionsInput,
   NewRefreshToken,
 } from '../../modules/auth/refresh-token.repository.js'
 import { User, type UserRole } from '../../modules/users/user.model.js'
@@ -288,6 +290,29 @@ export class InMemoryRefreshTokenRepository implements IRefreshTokenRepository {
     )
   }
 
+  async listActiveByUserPaginated(input: ListActiveSessionsInput) {
+    let rows = await this.listActiveByUser(input.userId)
+    if (input.ipAddress) {
+      rows = rows.filter((token) => token.ipAddress === input.ipAddress)
+    }
+    if (input.isCurrent !== undefined) {
+      rows = rows.filter(
+        (token) => (token.sessionId === input.currentSessionId) === input.isCurrent,
+      )
+    }
+    if (input.search) {
+      const search = input.search.toLowerCase()
+      rows = rows.filter(
+        (token) =>
+          (token.userAgent?.toLowerCase().includes(search) ?? false) ||
+          (token.ipAddress?.toLowerCase().includes(search) ?? false),
+      )
+    }
+    const count = rows.length
+    const offset = (input.page - 1) * input.perPage
+    return { rows: rows.slice(offset, offset + input.perPage), count }
+  }
+
   async hasActiveSession(userId: string, sessionId: string) {
     return this.tokens.some(
       (token) =>
@@ -394,13 +419,87 @@ export class InMemoryOneTimeTokenRepository implements IOneTimeTokenRepository {
 
 export class InMemoryAuditRepository implements IAuthAuditRepository {
   readonly events: AuditEventInput[] = []
+  readonly records: AuthAuditEvent[] = []
 
   async create(data: AuditEventInput): Promise<void> {
     this.events.push(data)
+    const now = new Date(Date.now() + this.records.length)
+    const record = AuthAuditEvent.build(
+      {
+        id: randomUUID(),
+        userId: data.userId ?? null,
+        eventType: data.eventType,
+        status: data.status ?? 'success',
+        emailHash: data.emailHash ?? null,
+        ipAddress: data.ipAddress ?? null,
+        userAgent: data.userAgent ?? null,
+        metadata: data.metadata ?? null,
+        createdAt: now,
+        updatedAt: now,
+      },
+      { isNewRecord: false },
+    )
+    record.setDataValue('createdAt', now)
+    record.setDataValue('updatedAt', now)
+    this.records.push(record)
   }
 
-  listForUser(_userId: string): Promise<AuthAuditEvent[]> {
-    return Promise.resolve([])
+  listForUser(input: ListAuditEventsInput) {
+    let rows = input.userId
+      ? this.records.filter((event) => event.userId === input.userId)
+      : [...this.records]
+    if (input.status) rows = rows.filter((event) => event.status === input.status)
+    if (input.eventType) rows = rows.filter((event) => event.eventType === input.eventType)
+    if (input.from) {
+      rows = rows.filter((event) => (event.createdAt?.getTime() ?? 0) >= input.from!.getTime())
+    }
+    if (input.to) {
+      rows = rows.filter((event) => (event.createdAt?.getTime() ?? 0) <= input.to!.getTime())
+    }
+    if (input.search) {
+      const search = input.search.toLowerCase()
+      rows = rows.filter(
+        (event) =>
+          event.eventType.toLowerCase().includes(search) ||
+          (event.ipAddress?.toLowerCase().includes(search) ?? false) ||
+          (event.userAgent?.toLowerCase().includes(search) ?? false),
+      )
+    }
+    rows = [...rows].sort(
+      (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+    )
+    const count = rows.length
+    const offset = (input.page - 1) * input.perPage
+    return Promise.resolve({ rows: rows.slice(offset, offset + input.perPage), count })
+  }
+
+  listAll(input: Omit<ListAuditEventsInput, 'userId'> & { userId?: string }) {
+    let rows = input.userId
+      ? this.records.filter((event) => event.userId === input.userId)
+      : [...this.records]
+    if (input.status) rows = rows.filter((event) => event.status === input.status)
+    if (input.eventType) rows = rows.filter((event) => event.eventType === input.eventType)
+    if (input.from) {
+      rows = rows.filter((event) => (event.createdAt?.getTime() ?? 0) >= input.from!.getTime())
+    }
+    if (input.to) {
+      rows = rows.filter((event) => (event.createdAt?.getTime() ?? 0) <= input.to!.getTime())
+    }
+    if (input.search) {
+      const search = input.search.toLowerCase()
+      rows = rows.filter(
+        (event) =>
+          event.eventType.toLowerCase().includes(search) ||
+          (event.ipAddress?.toLowerCase().includes(search) ?? false) ||
+          (event.userAgent?.toLowerCase().includes(search) ?? false),
+      )
+    }
+    rows = [...rows].sort(
+      (a, b) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0),
+    )
+    const count = rows.length
+    const offset = (input.page - 1) * input.perPage
+    return Promise.resolve({ rows: rows.slice(offset, offset + input.perPage), count })
   }
 }
 

@@ -1,4 +1,5 @@
 import type { UserRole } from '../modules/users/user.model.js'
+import type { LiveParticipant } from '../modules/live-activities/live.model.js'
 
 declare global {
   namespace Express {
@@ -16,6 +17,7 @@ declare global {
         sessionId: string
         emailVerifiedAt: Date | null
       }
+      liveParticipant?: LiveParticipant
     }
   }
 }

@@ -73,6 +73,24 @@ export const UserController = {
 
   async securityEvents(request: Request, response: Response) {
     const { id } = request.validated?.params as { id: string }
-    return sendSuccess(response, await service.securityEvents(id))
+    const query = request.validated?.query as {
+      page: number
+      per_page: number
+      search?: string
+      status?: 'success' | 'failure'
+      event_type?: string
+      from?: Date
+      to?: Date
+    }
+    const result = await service.securityEvents(id, {
+      page: query.page,
+      perPage: query.per_page,
+      ...(query.search ? { search: query.search } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.event_type ? { eventType: query.event_type } : {}),
+      ...(query.from ? { from: query.from } : {}),
+      ...(query.to ? { to: query.to } : {}),
+    })
+    return sendSuccess(response, result.events, 200, result.pagination)
   },
 }

@@ -1,5 +1,6 @@
-import { Op } from 'sequelize'
+import { Op, type WhereOptions } from 'sequelize'
 import { sequelize } from '../../database/sequelize.js'
+import { likePattern } from '../../utils/utils.js'
 import { RefreshToken } from './refresh-token.model.js'
 
 export interface NewRefreshToken {
@@ -13,6 +14,16 @@ export interface NewRefreshToken {
   lastUsedAt?: Date | null
 }
 
+export interface ListActiveSessionsInput {
+  userId: string
+  currentSessionId: string
+  page: number
+  perPage: number
+  search?: string
+  ipAddress?: string
+  isCurrent?: boolean
+}
+
 export interface IRefreshTokenRepository {
   create(data: NewRefreshToken): Promise<RefreshToken>
   findByHash(hash: string): Promise<RefreshToken | null>
@@ -21,6 +32,9 @@ export interface IRefreshTokenRepository {
   revokeSession(userId: string, sessionId: string, reason: string): Promise<boolean>
   revokeAllForUser(userId: string, reason: string): Promise<void>
   listActiveByUser(userId: string): Promise<RefreshToken[]>
+  listActiveByUserPaginated(
+    input: ListActiveSessionsInput,
+  ): Promise<{ rows: RefreshToken[]; count: number }>
   hasActiveSession(userId: string, sessionId: string): Promise<boolean>
   purgeOlderThan(date: Date): Promise<number>
 }
@@ -92,6 +106,39 @@ export class RefreshTokenRepository implements IRefreshTokenRepository {
   listActiveByUser(userId: string): Promise<RefreshToken[]> {
     return RefreshToken.findAll({
       where: { userId, revokedAt: null, expiresAt: { [Op.gt]: new Date() } },
+      order: [['lastUsedAt', 'DESC'], ['createdAt', 'DESC']],
+    })
+  }
+
+  listActiveByUserPaginated(
+    input: ListActiveSessionsInput,
+  ): Promise<{ rows: RefreshToken[]; count: number }> {
+    const where: WhereOptions = {
+      userId: input.userId,
+      revokedAt: null,
+      expiresAt: { [Op.gt]: new Date() },
+      ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
+      ...(input.isCurrent === undefined
+        ? {}
+        : {
+            sessionId: input.isCurrent
+              ? input.currentSessionId
+              : { [Op.ne]: input.currentSessionId },
+          }),
+      ...(input.search
+        ? {
+            [Op.or]: [
+              { userAgent: { [Op.like]: likePattern(input.search) } },
+              { ipAddress: { [Op.like]: likePattern(input.search) } },
+            ],
+          }
+        : {}),
+    }
+
+    return RefreshToken.findAndCountAll({
+      where,
+      limit: input.perPage,
+      offset: (input.page - 1) * input.perPage,
       order: [['lastUsedAt', 'DESC'], ['createdAt', 'DESC']],
     })
   }

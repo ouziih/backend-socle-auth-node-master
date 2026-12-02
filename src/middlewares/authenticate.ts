@@ -48,6 +48,11 @@ export function createAuthenticate(
 
 export const authenticate = createAuthenticate()
 
+export const optionalAuthenticate: RequestHandler = (request, response, next) => {
+  if (!request.header('authorization')) return next()
+  return authenticate(request, response, next)
+}
+
 export function authorize(...roles: UserRole[]): RequestHandler {
   return (request, _response, next) => {
     if (!request.auth) return next(new UnauthorizedError())

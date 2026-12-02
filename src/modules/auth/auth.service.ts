@@ -44,8 +44,10 @@ import {
 import {
   RefreshTokenRepository,
   type IRefreshTokenRepository,
+  type ListActiveSessionsInput,
   type NewRefreshToken,
 } from './refresh-token.repository.js'
+import { buildPaginationMeta } from '../../utils/utils.js'
 
 const dummyPasswordHash = hashPassword('InvalidPassword123!')
 
@@ -377,9 +379,27 @@ export class AuthService {
     }
   }
 
-  async listSessions(userId: string, currentSessionId: string) {
-    const sessions = await this.refreshTokens.listActiveByUser(userId)
-    return sessions.map((session) => session.toSessionJSON(currentSessionId))
+  async listSessions(
+    userId: string,
+    currentSessionId: string,
+    input: Omit<ListActiveSessionsInput, 'userId' | 'currentSessionId'> = {
+      page: 1,
+      perPage: 20,
+    },
+  ) {
+    const result = await this.refreshTokens.listActiveByUserPaginated({
+      userId,
+      currentSessionId,
+      page: input.page,
+      perPage: input.perPage,
+      ...(input.search ? { search: input.search } : {}),
+      ...(input.ipAddress ? { ipAddress: input.ipAddress } : {}),
+      ...(input.isCurrent === undefined ? {} : { isCurrent: input.isCurrent }),
+    })
+    return {
+      sessions: result.rows.map((session) => session.toSessionJSON(currentSessionId)),
+      pagination: buildPaginationMeta(input.page, input.perPage, result.count),
+    }
   }
 
   async revokeSession(userId: string, sessionId: string, context: SessionContext) {

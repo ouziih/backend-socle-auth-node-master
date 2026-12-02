@@ -1,4 +1,8 @@
 import { z } from 'zod'
+import {
+  basePaginationQuerySchema,
+  optionalBooleanQuerySchema,
+} from '../../shared/query-schema.js'
 
 export const emailSchema = z
   .string()
@@ -87,6 +91,11 @@ export const deactivateAccountSchema = z.object({
 })
 
 export const sessionParamsSchema = z.object({ sessionId: z.string().uuid() })
+
+export const listSessionsSchema = basePaginationQuerySchema.extend({
+  ip_address: z.string().trim().min(1).max(45).optional(),
+  is_current: optionalBooleanQuerySchema,
+})
 
 export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>

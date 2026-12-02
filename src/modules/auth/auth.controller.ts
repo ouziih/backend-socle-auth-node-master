@@ -120,10 +120,25 @@ export const AuthController = {
   },
 
   async sessions(request: Request, response: Response) {
-    return sendSuccess(
-      response,
-      await service.listSessions(request.auth!.userId, request.auth!.sessionId),
+    const query = request.validated?.query as {
+      page: number
+      per_page: number
+      search?: string
+      ip_address?: string
+      is_current?: boolean
+    }
+    const result = await service.listSessions(
+      request.auth!.userId,
+      request.auth!.sessionId,
+      {
+        page: query.page,
+        perPage: query.per_page,
+        ...(query.search ? { search: query.search } : {}),
+        ...(query.ip_address ? { ipAddress: query.ip_address } : {}),
+        ...(query.is_current === undefined ? {} : { isCurrent: query.is_current }),
+      },
     )
+    return sendSuccess(response, result.sessions, 200, result.pagination)
   },
 
   async revokeSession(request: Request, response: Response) {

@@ -9,6 +9,7 @@ import { asyncHandler } from '../../shared/async-handler.js'
 import { UserController } from './user.controller.js'
 import {
   createUserSchema,
+  listSecurityEventsSchema,
   listUsersSchema,
   updateActiveSchema,
   updateRoleSchema,
@@ -45,5 +46,6 @@ userRouter.post(
 userRouter.get(
   '/:id/security-events',
   validateParams(userIdParamsSchema),
+  validateQuery(listSecurityEventsSchema),
   asyncHandler(UserController.securityEvents),
 )
